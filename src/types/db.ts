@@ -1,78 +1,132 @@
-/** Tipos das tabelas/views do schema `public` usadas pelo painel. */
+/** Tipos das tabelas/views `corsino_*` (schema `public`) usadas pelo CRM. */
 
 export type FollowupStatus = 'nenhum' | 'em_andamento' | 'respondeu' | 'esgotado' | 'encerrado'
-export type EnvioStatus = 'pendente' | 'enviado' | 'erro' | 'agendado' | 'cancelado'
+
+export type LeadStatus =
+  | 'novo'
+  | 'em_atendimento'
+  | 'aguardando_documentos'
+  | 'pronto_para_fechar'
+  | 'comprou'
+  | 'perdido'
+
+export type Objecao =
+  | 'achou_caro'
+  | 'sem_dinheiro_agora'
+  | 'falta_documento'
+  | 'sem_ensino_medio'
+  | 'desconfianca'
+  | 'sem_tempo'
+  | 'vai_pensar'
+  | 'so_pesquisando'
+  | 'outro'
+
+export type DocTipo =
+  | 'certidao_nascimento'
+  | 'rg_cpf'
+  | 'certificado_ensino_medio'
+  | 'historico_ensino_medio'
+  | 'reservista'
+  | 'titulo_eleitor'
+  | 'comprovante_residencia'
+  | 'foto_3x4'
+  | 'outro'
+  | 'a_classificar'
+
+export type DocStatus = 'recebido' | 'aprovado' | 'rejeitado'
+export type FormaPagamento = 'pix' | 'cartao'
+export type Autor = 'lead' | 'ia' | 'humano' | 'sistema'
 
 export interface Instancia {
   id: number
   nome: string
   instancia: string
-  inbox_id: number
+  inbox_id: number | null
   numero: string | null
   status_conexao: string | null
   followup_ativo: boolean
+  ia_ativa: boolean
   atualizado_em: string | null
 }
 
-export interface Grupo {
+/** Linha de `corsino_v_leads` (lead + situação dos documentos). */
+export interface Lead {
   id: number
-  instancia: string
-  jid: string
+  conversation_id: number | null
+  contact_id: number | null
+  inbox_id: number | null
   nome: string | null
-  participantes: number | null
-  ativo: boolean
-  oculto: boolean
+  nome_whatsapp: string | null
+  telefone: string | null
+  cidade: string | null
+  status: LeadStatus
+  objecao: Objecao | null
+  objecao_detalhe: string | null
+  forma_pagamento: FormaPagamento | null
+  ensino_medio_completo: boolean | null
+  /** null = ainda não se sabe se precisa do certificado de reservista */
+  reservista_aplicavel: boolean | null
+  /** demais informações coletadas no atendimento */
+  dados: Record<string, unknown> | null
+  /** resumo vivo do atendimento escrito pela IA */
+  resumo: string | null
+  ia_pausada: boolean
+  ia_pausada_em: string | null
+  atendimento: 'ia' | 'humano'
+  comprou: boolean
+  comprou_em: string | null
+  comprou_marcado_por: string | null
+  pronto_em: string | null
+  chatwoot_status: string | null
+  ultima_msg_de: 'lead' | 'ia' | 'humano' | null
+  ultima_msg_em: string | null
+  ultima_msg_texto: string | null
+  followup_etapa: number
+  followup_status: FollowupStatus
+  followup_proximo_em: string | null
+  followup_motivo: string | null
+  criado_em: string
   atualizado_em: string | null
+  /** colunas calculadas pela view */
+  docs_ok: DocTipo[]
+  docs_faltando: DocTipo[]
+  docs_recebidos: number
+  docs_total: number
+}
+
+export interface Documento {
+  id: number
+  lead_id: number
+  tipo: DocTipo
+  status: DocStatus
+  nome_arquivo: string | null
+  storage_path: string
+  mime_type: string | null
+  tamanho_bytes: number | null
+  origem: 'whatsapp' | 'manual'
+  observacao: string | null
+  enviado_por: string | null
+  criado_em: string
+}
+
+export interface Mensagem {
+  id: number
+  lead_id: number
+  autor: Autor
+  tipo: string
+  conteudo: string | null
+  criado_em: string
 }
 
 export interface Followup {
   id: number
-  conversation_id: number
-  contact_id: number | null
-  inbox_id: number | null
-  instancia: string | null
+  lead_id: number
+  conversation_id: number | null
   etapa: number
   mensagem: string | null
   classificacao: string | null
-  chatwoot_message_id: number | null
   enviado_em: string
   respondeu_em: string | null
-}
-
-export interface Conversa {
-  conversation_id: number
-  contact_id: number | null
-  inbox_id: number | null
-  contato_nome: string | null
-  contato_telefone: string | null
-  status: string | null
-  ultima_msg_de: string | null
-  ultima_msg_em: string | null
-  ultima_msg_texto: string | null
-  followup_etapa: number | null
-  followup_status: FollowupStatus | null
-  followup_proximo_em: string | null
-  followup_motivo: string | null
-  criado_em: string | null
-  atualizado_em: string | null
-}
-
-export interface Envio {
-  id: number
-  instancia: string
-  grupo_jid: string
-  grupo_nome: string | null
-  imagem_url: string | null
-  texto: string | null
-  status: EnvioStatus
-  erro: string | null
-  evolution_message_id: string | null
-  criado_em: string
-  enviado_em: string | null
-  /** ISO UTC; preenchido quando o disparo foi (ou está) agendado */
-  agendado_para: string | null
-  /** e-mail do usuário que criou o disparo */
-  criado_por: string | null
 }
 
 export interface FollowupConfig {
@@ -86,42 +140,4 @@ export interface FollowupConfig {
   janela_fim: number
   timezone: string | null
   atualizado_em: string | null
-}
-
-export interface FollowupMetricasView {
-  instancia_id: number
-  instancia: string
-  atendente: string
-  followup_ativo: boolean
-  leads_em_followup: number
-  enviados_etapa1: number
-  enviados_etapa2: number
-  enviados_etapa3: number
-  total_enviados: number
-  leads_recuperados: number
-  leads_esgotados: number
-  leads_em_andamento: number
-  taxa_recuperacao_pct: number | null
-}
-
-/** Payload enviado ao webhook do n8n de disparo. */
-export interface DisparoPayload {
-  instancia: string
-  grupo_jid: string
-  grupo_nome: string
-  imagem_url: string | null
-  texto: string | null
-  /** ISO 8601 em UTC; ausente = enviar agora */
-  agendado_para?: string
-  /** e-mail do usuário logado */
-  criado_por?: string | null
-}
-
-/** Resposta do webhook do n8n de disparo. */
-export interface DisparoResponse {
-  ok: boolean
-  envio_id?: number | string | null
-  status?: EnvioStatus | string | null
-  erro?: string | null
-  agendado_para?: string | null
 }

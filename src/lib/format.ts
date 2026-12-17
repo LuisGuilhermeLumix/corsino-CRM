@@ -40,13 +40,7 @@ export function sanitizeFileName(name: string): string {
     .replace(/^-+|-+$/g, '')
     .toLowerCase()
     .slice(0, 60)
-  return clean || 'imagem'
-}
-
-/** Nome curto do atendente para tabelas: remove o sufixo " Pharmazil" ("Thiago Pharmazil" → "Thiago"). */
-export function shortName(name: string | null | undefined): string {
-  if (!name) return '—'
-  return name.replace(/\s+pharmazil\s*$/i, '').trim() || name
+  return clean || 'arquivo'
 }
 
 export const ACCENT_PALETTE = [

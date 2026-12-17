@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import type { EnvioStatus, FollowupStatus } from '@/types/db'
+import { Bot, User } from 'lucide-react'
+import { leadStatusInfo, objecaoInfo } from '@/lib/corsino'
+import type { FollowupStatus, LeadStatus, Objecao } from '@/types/db'
 import { cn } from '@/lib/utils'
 
 const COLORS = {
@@ -13,6 +15,32 @@ const COLORS = {
 
 type BadgeTone = keyof typeof COLORS
 
+/** Badge com cor livre (hex). */
+export function ColorBadge({
+  color,
+  children,
+  className,
+  title,
+}: {
+  color: string
+  children: ReactNode
+  className?: string
+  title?: string
+}) {
+  return (
+    <span
+      title={title}
+      className={cn(
+        'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium whitespace-nowrap',
+        className,
+      )}
+      style={{ backgroundColor: `${color}26`, color }}
+    >
+      {children}
+    </span>
+  )
+}
+
 export function ToneBadge({
   tone,
   children,
@@ -24,15 +52,10 @@ export function ToneBadge({
   className?: string
   title?: string
 }) {
-  const c = COLORS[tone]
   return (
-    <span
-      title={title}
-      className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium whitespace-nowrap', className)}
-      style={{ backgroundColor: `${c}26`, color: c }}
-    >
+    <ColorBadge color={COLORS[tone]} className={className} title={title}>
       {children}
-    </span>
+    </ColorBadge>
   )
 }
 
@@ -41,7 +64,7 @@ const FOLLOWUP: Record<FollowupStatus, { label: string; tone: BadgeTone }> = {
   em_andamento: { label: 'Em andamento', tone: 'blue' },
   esgotado: { label: 'Esgotado', tone: 'red' },
   encerrado: { label: 'Encerrado', tone: 'gray' },
-  nenhum: { label: 'Nenhum', tone: 'gray' },
+  nenhum: { label: 'Aguardando', tone: 'gray' },
 }
 
 export function FollowupStatusBadge({ status }: { status: FollowupStatus | null | undefined }) {
@@ -49,29 +72,28 @@ export function FollowupStatusBadge({ status }: { status: FollowupStatus | null 
   return <ToneBadge tone={s.tone}>{s.label}</ToneBadge>
 }
 
-const ENVIO: Record<EnvioStatus, { label: string; tone: BadgeTone }> = {
-  enviado: { label: 'Enviado', tone: 'green' },
-  erro: { label: 'Erro', tone: 'red' },
-  pendente: { label: 'Pendente', tone: 'yellow' },
-  agendado: { label: 'Agendado', tone: 'blue' },
-  cancelado: { label: 'Cancelado', tone: 'gray' },
+export function LeadStatusBadge({ status }: { status: LeadStatus | null | undefined }) {
+  const s = leadStatusInfo(status)
+  return <ColorBadge color={s.color}>{s.label}</ColorBadge>
 }
 
-/** Cor (hex) de cada status de envio, para bolinhas do calendário. */
-export const ENVIO_STATUS_COLOR: Record<EnvioStatus, string> = {
-  enviado: COLORS.green,
-  erro: COLORS.red,
-  pendente: COLORS.yellow,
-  agendado: COLORS.blue,
-  cancelado: COLORS.gray,
+export function ObjecaoBadge({ objecao }: { objecao: Objecao | null | undefined }) {
+  const o = objecaoInfo(objecao)
+  if (!o) return <span className="text-gray-600">—</span>
+  return <ColorBadge color={o.color}>{o.label}</ColorBadge>
 }
 
-export function EnvioStatusBadge({ status, erro }: { status: EnvioStatus | string; erro?: string | null }) {
-  const s = ENVIO[status as EnvioStatus] ?? { label: status, tone: 'gray' as BadgeTone }
-  const hasErro = status === 'erro' && !!erro
-  return (
-    <ToneBadge tone={s.tone} title={hasErro ? erro : undefined} className={hasErro ? 'cursor-help' : undefined}>
-      {s.label}
-    </ToneBadge>
+/** Quem está atendendo o lead: a IA ou o Rogério. */
+export function AtendimentoBadge({ atendimento }: { atendimento: 'ia' | 'humano' }) {
+  return atendimento === 'ia' ? (
+    <ColorBadge color={COLORS.blue}>
+      <Bot size={11} />
+      IA
+    </ColorBadge>
+  ) : (
+    <ColorBadge color={COLORS.purple}>
+      <User size={11} />
+      Rogério
+    </ColorBadge>
   )
 }

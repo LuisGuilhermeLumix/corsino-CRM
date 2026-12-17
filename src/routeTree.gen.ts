@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
-import { Route as AppDisparoRouteImport } from './routes/_app/disparo'
+import { Route as AppFollowupRouteImport } from './routes/_app/followup'
+import { Route as AppLeadsRouteImport } from './routes/_app/leads'
+import { Route as AppObjecoesRouteImport } from './routes/_app/objecoes'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -28,35 +30,58 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppDisparoRoute = AppDisparoRouteImport.update({
-  id: '/disparo',
-  path: '/disparo',
+const AppFollowupRoute = AppFollowupRouteImport.update({
+  id: '/followup',
+  path: '/followup',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLeadsRoute = AppLeadsRouteImport.update({
+  id: '/leads',
+  path: '/leads',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppObjecoesRoute = AppObjecoesRouteImport.update({
+  id: '/objecoes',
+  path: '/objecoes',
   getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
-  '/disparo': typeof AppDisparoRoute
+  '/followup': typeof AppFollowupRoute
+  '/leads': typeof AppLeadsRoute
+  '/objecoes': typeof AppObjecoesRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
-  '/disparo': typeof AppDisparoRoute
+  '/followup': typeof AppFollowupRoute
+  '/leads': typeof AppLeadsRoute
+  '/objecoes': typeof AppObjecoesRoute
   '/': typeof AppIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
-  '/_app/disparo': typeof AppDisparoRoute
+  '/_app/followup': typeof AppFollowupRoute
+  '/_app/leads': typeof AppLeadsRoute
+  '/_app/objecoes': typeof AppObjecoesRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/disparo'
+  fullPaths: '/' | '/login' | '/followup' | '/leads' | '/objecoes'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/disparo' | '/'
-  id: '__root__' | '/_app' | '/login' | '/_app/disparo' | '/_app/'
+  to: '/login' | '/followup' | '/leads' | '/objecoes' | '/'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/login'
+    | '/_app/followup'
+    | '/_app/leads'
+    | '/_app/objecoes'
+    | '/_app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -87,23 +112,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/disparo': {
-      id: '/_app/disparo'
-      path: '/disparo'
-      fullPath: '/disparo'
-      preLoaderRoute: typeof AppDisparoRouteImport
+    '/_app/followup': {
+      id: '/_app/followup'
+      path: '/followup'
+      fullPath: '/followup'
+      preLoaderRoute: typeof AppFollowupRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/leads': {
+      id: '/_app/leads'
+      path: '/leads'
+      fullPath: '/leads'
+      preLoaderRoute: typeof AppLeadsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/objecoes': {
+      id: '/_app/objecoes'
+      path: '/objecoes'
+      fullPath: '/objecoes'
+      preLoaderRoute: typeof AppObjecoesRouteImport
       parentRoute: typeof AppRoute
     }
   }
 }
 
 interface AppRouteChildren {
-  AppDisparoRoute: typeof AppDisparoRoute
+  AppFollowupRoute: typeof AppFollowupRoute
+  AppLeadsRoute: typeof AppLeadsRoute
+  AppObjecoesRoute: typeof AppObjecoesRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppDisparoRoute: AppDisparoRoute,
+  AppFollowupRoute: AppFollowupRoute,
+  AppLeadsRoute: AppLeadsRoute,
+  AppObjecoesRoute: AppObjecoesRoute,
   AppIndexRoute: AppIndexRoute,
 }
 

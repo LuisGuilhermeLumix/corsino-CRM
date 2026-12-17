@@ -4,7 +4,7 @@ import { useAsync } from './useAsync'
 
 export async function fetchFollowupConfig(): Promise<FollowupConfig | null> {
   const { data, error } = await supabase
-    .from('pharmazil_followup_config')
+    .from('corsino_config')
     .select('*')
     .eq('id', 1)
     .maybeSingle()
@@ -34,6 +34,6 @@ export async function saveFollowupConfig(input: FollowupConfigInput): Promise<vo
     janela_inicio: input.janela_inicio,
     janela_fim: input.janela_fim,
   }
-  const { error } = await supabase.from('pharmazil_followup_config').update(payload).eq('id', 1)
+  const { error } = await supabase.from('corsino_config').update(payload).eq('id', 1)
   if (error) throw new Error(error.message)
 }

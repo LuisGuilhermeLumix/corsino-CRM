@@ -1,11 +1,13 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { LayoutDashboard, LogOut, Send } from 'lucide-react'
+import { Kanban, LayoutDashboard, LogOut, RefreshCcw, Users } from 'lucide-react'
 import { signOut } from '@/hooks/useAuth'
 import { cn } from '@/lib/utils'
 
 const links = [
-  { to: '/', label: 'Follow-up', icon: LayoutDashboard },
-  { to: '/disparo', label: 'Disparo em grupos', icon: Send },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/leads', label: 'Leads', icon: Users },
+  { to: '/followup', label: 'Follow-up', icon: RefreshCcw },
+  { to: '/objecoes', label: 'Objeções', icon: Kanban },
 ] as const
 
 const ITEM =
@@ -21,8 +23,9 @@ export function Sidebar() {
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-52 flex-col lg:flex border-r border-white/[0.06] bg-[#0a0a0a]">
-      <div className="flex items-center border-b border-white/[0.06] px-4 py-4">
+      <div className="border-b border-white/[0.06] px-4 py-4">
         <img src="/lumix-logo.png" alt="Lumix" className="h-9 w-auto" />
+        <div className="mt-2 truncate text-xs font-medium text-gray-400">Lumix - Corsino Imóveis</div>
       </div>
 
       <nav className="flex flex-1 flex-col px-2">

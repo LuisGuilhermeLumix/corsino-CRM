@@ -42,7 +42,7 @@ function LoginPage() {
       <Panel className="mx-4 w-full max-w-[380px] p-6 lg:p-8">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <img src="/lumix-logo.png" alt="Lumix" className="h-10 w-auto lg:h-12" />
-          <p className="text-xs text-gray-500">Entre com sua conta para acessar o painel</p>
+          <p className="text-xs text-gray-500">Corsino Imóveis · entre com sua conta para acessar o CRM</p>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">

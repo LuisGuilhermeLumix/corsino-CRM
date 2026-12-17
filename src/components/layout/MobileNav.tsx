@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { LayoutDashboard, LogOut, Send } from 'lucide-react'
+import { Kanban, LayoutDashboard, LogOut, RefreshCcw, Users } from 'lucide-react'
 import { ConfigDialog } from '@/components/ConfigDialog'
 import { signOut } from '@/hooks/useAuth'
 import { cn } from '@/lib/utils'
@@ -8,15 +8,17 @@ import { cn } from '@/lib/utils'
 export const FOLLOWUP_CONFIG_SAVED = 'followup-config-saved'
 
 const tabs = [
-  { to: '/', label: 'Follow-up', icon: LayoutDashboard },
-  { to: '/disparo', label: 'Disparo', icon: Send },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/leads', label: 'Leads', icon: Users },
+  { to: '/followup', label: 'Follow-up', icon: RefreshCcw },
+  { to: '/objecoes', label: 'Objeções', icon: Kanban },
 ] as const
 
 /** Header fixo no topo (só < lg). */
 export function MobileHeader() {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const isFollowup = pathname === '/'
+  const isFollowup = pathname === '/followup'
 
   async function handleSignOut() {
     await signOut()

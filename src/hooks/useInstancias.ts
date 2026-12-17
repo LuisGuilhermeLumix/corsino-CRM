@@ -3,10 +3,7 @@ import type { Instancia } from '@/types/db'
 import { useAsync } from './useAsync'
 
 export async function fetchInstancias(): Promise<Instancia[]> {
-  const { data, error } = await supabase
-    .from('pharmazil_instancias')
-    .select('*')
-    .order('nome', { ascending: true })
+  const { data, error } = await supabase.from('corsino_instancias').select('*').order('id', { ascending: true })
   if (error) throw new Error(error.message)
   return (data ?? []) as Instancia[]
 }
@@ -15,11 +12,13 @@ export function useInstancias() {
   return useAsync<Instancia[]>(fetchInstancias, [])
 }
 
-export async function updateFollowupAtivo(id: number, ativo: boolean): Promise<void> {
-  const { error } = await supabase
-    .from('pharmazil_instancias')
-    .update({ followup_ativo: ativo })
-    .eq('id', id)
+/** Liga/desliga o follow-up automático ou o atendimento da IA no número. */
+export async function updateInstanciaToggle(
+  id: number,
+  campo: 'followup_ativo' | 'ia_ativa',
+  ativo: boolean,
+): Promise<void> {
+  const { error } = await supabase.from('corsino_instancias').update({ [campo]: ativo }).eq('id', id)
   if (error) throw new Error(error.message)
 }
 

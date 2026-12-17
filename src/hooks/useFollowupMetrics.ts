@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { chunk, fetchAll, supabase } from '@/lib/supabase'
 import {
-  dayKey,
   eachDayKey,
   isoToDayKey,
   parseDayKey,
@@ -9,30 +8,28 @@ import {
   type DayKey,
   type Period,
 } from '@/lib/dates'
-import { getAccentColor, getEtapaColor, pctOf } from '@/lib/format'
-import type { Conversa, Followup, FollowupConfig, FollowupMetricasView, FollowupStatus, Instancia } from '@/types/db'
+import { leadNome } from '@/lib/corsino'
+import { getEtapaColor, pctOf } from '@/lib/format'
+import type { Followup, FollowupConfig, FollowupStatus } from '@/types/db'
+import type { BreakdownItem } from './useDashboardMetrics'
 import { fetchFollowupConfig } from './useFollowupConfig'
 import { useAsync } from './useAsync'
+import { periodKey } from './useLeads'
+
+export type { BreakdownItem }
 
 export interface FollowupRow {
   id: number
-  conversation_id: number
+  lead_id: number
   enviado_em: string
   respondeu_em: string | null
   lead: string
   telefone: string | null
-  atendente: string
+  /** quem estava atendendo quando o lead parou de responder */
+  atendimento: 'ia' | 'humano'
   etapa: number
   status: FollowupStatus
   mensagem: string
-}
-
-export interface BreakdownItem {
-  label: string
-  value: number
-  color: string
-  /** texto alternativo para exibir no lugar do valor (ex.: "12,5%") */
-  display?: string
 }
 
 export interface ChartPoint {
@@ -46,145 +43,118 @@ export interface FollowupMetrics {
   enviados: number
   recuperados: number
   taxa: number
+  /** leads com ciclo em andamento agora (independe do período) */
+  emAndamentoAgora: number
   porEtapa: BreakdownItem[]
-  enviadosPorAtendente: BreakdownItem[]
   recuperadosPorEtapa: BreakdownItem[]
-  taxaPorAtendente: BreakdownItem[]
+  taxaPorEtapa: BreakdownItem[]
   chart: ChartPoint[]
   rows: FollowupRow[]
-  /** métricas all-time por instância (da view) */
-  view: FollowupMetricasView[]
-  instancias: Instancia[]
   config: FollowupConfig | null
+}
+
+interface LeadLite {
+  id: number
+  nome: string | null
+  nome_whatsapp: string | null
+  telefone: string | null
+  atendimento: 'ia' | 'humano'
+  followup_status: FollowupStatus
 }
 
 interface RawData {
   followups: Followup[]
-  conversas: Map<number, Conversa>
-  instancias: Instancia[]
-  view: FollowupMetricasView[]
+  leads: Map<number, LeadLite>
   config: FollowupConfig | null
+  emAndamentoAgora: number
 }
 
 async function fetchRaw(period: Period): Promise<RawData> {
   const range = resolvePeriod(period)
 
   const followupsPromise = fetchAll<Followup>(() => {
-    let q = supabase.from('pharmazil_followups').select('*').order('enviado_em', { ascending: false })
+    let q = supabase.from('corsino_followups').select('*').order('enviado_em', { ascending: false })
     if (range) q = q.gte('enviado_em', range.startIso).lt('enviado_em', range.endIso)
     return q
   })
 
-  const instanciasPromise = supabase
-    .from('pharmazil_instancias')
-    .select('*')
-    .order('nome', { ascending: true })
-    .then(({ data, error }) => {
+  const emAndamentoPromise = supabase
+    .from('corsino_leads')
+    .select('id', { count: 'exact', head: true })
+    .eq('followup_status', 'em_andamento')
+    .then(({ count, error }) => {
       if (error) throw new Error(error.message)
-      return (data ?? []) as Instancia[]
+      return count ?? 0
     })
 
-  const viewPromise = supabase
-    .from('pharmazil_v_followup_metricas')
-    .select('*')
-    .then(({ data, error }) => {
-      if (error) throw new Error(error.message)
-      return (data ?? []) as FollowupMetricasView[]
-    })
-
-  const [followups, instancias, view, config] = await Promise.all([
+  const [followups, config, emAndamentoAgora] = await Promise.all([
     followupsPromise,
-    instanciasPromise,
-    viewPromise,
     fetchFollowupConfig().catch(() => null),
+    emAndamentoPromise,
   ])
 
-  const ids = Array.from(new Set(followups.map((f) => f.conversation_id)))
-  const conversas = new Map<number, Conversa>()
+  const ids = Array.from(new Set(followups.map((f) => f.lead_id)))
+  const leads = new Map<number, LeadLite>()
   for (const block of chunk(ids, 300)) {
     const { data, error } = await supabase
-      .from('pharmazil_conversas')
-      .select(
-        'conversation_id, contact_id, inbox_id, contato_nome, contato_telefone, status, followup_etapa, followup_status, ultima_msg_de, ultima_msg_em, ultima_msg_texto, followup_proximo_em, followup_motivo, criado_em, atualizado_em',
-      )
-      .in('conversation_id', block)
+      .from('corsino_leads')
+      .select('id, nome, nome_whatsapp, telefone, atendimento, followup_status')
+      .in('id', block)
     if (error) throw new Error(error.message)
-    for (const c of (data ?? []) as Conversa[]) conversas.set(c.conversation_id, c)
+    for (const l of (data ?? []) as LeadLite[]) leads.set(l.id, l)
   }
 
-  return { followups, conversas, instancias, view, config }
+  return { followups, leads, config, emAndamentoAgora }
 }
 
 function computeMetrics(raw: RawData, period: Period): FollowupMetrics {
-  const { followups, conversas, instancias, view, config } = raw
+  const { followups, leads, config, emAndamentoAgora } = raw
   const range = resolvePeriod(period)
 
-  const byInbox = new Map<number, Instancia>()
-  const byInstancia = new Map<string, Instancia>()
-  for (const i of instancias) {
-    byInbox.set(i.inbox_id, i)
-    byInstancia.set(i.instancia, i)
-  }
-
-  const atendenteDe = (f: Followup): string => {
-    const i =
-      (f.inbox_id != null ? byInbox.get(f.inbox_id) : undefined) ??
-      (f.instancia ? byInstancia.get(f.instancia) : undefined)
-    return i?.nome ?? f.instancia ?? 'Desconhecido'
-  }
-
   const rows: FollowupRow[] = followups.map((f) => {
-    const c = conversas.get(f.conversation_id)
+    const l = leads.get(f.lead_id)
     return {
       id: f.id,
-      conversation_id: f.conversation_id,
+      lead_id: f.lead_id,
       enviado_em: f.enviado_em,
       respondeu_em: f.respondeu_em,
-      lead: c?.contato_nome?.trim() || `Conversa #${f.conversation_id}`,
-      telefone: c?.contato_telefone ?? null,
-      atendente: atendenteDe(f),
+      lead: l ? leadNome(l) : `Lead #${f.lead_id}`,
+      telefone: l?.telefone ?? null,
+      atendimento: l?.atendimento ?? 'ia',
       etapa: f.etapa,
-      status: c?.followup_status ?? (f.respondeu_em ? 'respondeu' : 'em_andamento'),
+      // o status é do follow-up em si: respondido ou ainda aguardando
+      status: f.respondeu_em ? 'respondeu' : (l?.followup_status ?? 'em_andamento'),
       mensagem: f.mensagem ?? '',
     }
   })
 
   // --- cards ---------------------------------------------------------------
-  const leads = new Set<number>()
+  const leadsSet = new Set<number>()
   const recuperadosSet = new Set<number>()
   const porEtapaMap = new Map<number, number>()
   const recuperadosPorEtapaMap = new Map<number, number>()
-  const enviadosPorAtendenteMap = new Map<string, number>()
-  const leadsPorAtendente = new Map<string, Set<number>>()
-  const recuperadosPorAtendente = new Map<string, Set<number>>()
 
-  for (const r of rows) {
-    leads.add(r.conversation_id)
+  // percorre do mais antigo para o mais novo: o lead conta como recuperado na etapa em que respondeu
+  for (const r of [...rows].reverse()) {
+    leadsSet.add(r.lead_id)
     porEtapaMap.set(r.etapa, (porEtapaMap.get(r.etapa) ?? 0) + 1)
-    enviadosPorAtendenteMap.set(r.atendente, (enviadosPorAtendenteMap.get(r.atendente) ?? 0) + 1)
-    if (!leadsPorAtendente.has(r.atendente)) leadsPorAtendente.set(r.atendente, new Set())
-    leadsPorAtendente.get(r.atendente)!.add(r.conversation_id)
-    if (r.respondeu_em) {
-      if (!recuperadosSet.has(r.conversation_id)) {
-        recuperadosSet.add(r.conversation_id)
-        recuperadosPorEtapaMap.set(r.etapa, (recuperadosPorEtapaMap.get(r.etapa) ?? 0) + 1)
-      }
-      if (!recuperadosPorAtendente.has(r.atendente)) recuperadosPorAtendente.set(r.atendente, new Set())
-      recuperadosPorAtendente.get(r.atendente)!.add(r.conversation_id)
+    if (r.respondeu_em && !recuperadosSet.has(r.lead_id)) {
+      recuperadosSet.add(r.lead_id)
     }
   }
-
-  let leadsEmFollowup = leads.size
-  let enviados = rows.length
-  let recuperados = recuperadosSet.size
-
-  // Período "Tudo": os totais vêm da view (all-time), que é a fonte oficial.
-  if (period.preset === 'tudo' && view.length > 0) {
-    leadsEmFollowup = view.reduce((s, v) => s + (v.leads_em_followup ?? 0), 0)
-    enviados = view.reduce((s, v) => s + (v.total_enviados ?? 0), 0)
-    recuperados = view.reduce((s, v) => s + (v.leads_recuperados ?? 0), 0)
+  // etapa da recuperação = a última etapa enviada antes da resposta (maior etapa respondida do lead)
+  const etapaRecuperacao = new Map<number, number>()
+  for (const r of rows) {
+    if (!r.respondeu_em) continue
+    etapaRecuperacao.set(r.lead_id, Math.max(etapaRecuperacao.get(r.lead_id) ?? 0, r.etapa))
+  }
+  for (const etapa of etapaRecuperacao.values()) {
+    recuperadosPorEtapaMap.set(etapa, (recuperadosPorEtapaMap.get(etapa) ?? 0) + 1)
   }
 
+  const leadsEmFollowup = leadsSet.size
+  const enviados = rows.length
+  const recuperados = recuperadosSet.size
   const taxa = pctOf(recuperados, leadsEmFollowup)
 
   // Etapas = as configuradas hoje ∪ as que aparecem nos dados do período.
@@ -200,34 +170,26 @@ function computeMetrics(raw: RawData, period: Period): FollowupMetrics {
     value: recuperadosPorEtapaMap.get(e) ?? 0,
     color: getEtapaColor(e),
   }))
-
-  const atendentes = Array.from(new Set([...instancias.map((i) => i.nome), ...enviadosPorAtendenteMap.keys()]))
-  const enviadosPorAtendente: BreakdownItem[] = atendentes.map((a) => ({
-    label: a,
-    value: enviadosPorAtendenteMap.get(a) ?? 0,
-    color: getAccentColor(a),
-  }))
-  const taxaPorAtendente: BreakdownItem[] = atendentes.map((a) => {
-    const l = leadsPorAtendente.get(a)?.size ?? 0
-    const r = recuperadosPorAtendente.get(a)?.size ?? 0
-    const t = pctOf(r, l)
+  const taxaPorEtapa: BreakdownItem[] = etapas.map((e) => {
+    const t = pctOf(recuperadosPorEtapaMap.get(e) ?? 0, porEtapaMap.get(e) ?? 0)
     return {
-      label: a,
+      label: `Etapa ${e}`,
       value: t,
       display: `${t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`,
-      color: getAccentColor(a),
+      color: getEtapaColor(e),
     }
   })
 
-  // --- gráfico (por dia em America/Sao_Paulo) -----------------------------
+  // --- gráfico (por dia) ----------------------------------------------------
   const enviadosDia = new Map<DayKey, number>()
   const recuperadosDia = new Map<DayKey, Set<number>>()
   for (const r of rows) {
     const k = isoToDayKey(r.enviado_em)
     enviadosDia.set(k, (enviadosDia.get(k) ?? 0) + 1)
     if (r.respondeu_em) {
-      if (!recuperadosDia.has(k)) recuperadosDia.set(k, new Set())
-      recuperadosDia.get(k)!.add(r.conversation_id)
+      const kr = isoToDayKey(r.respondeu_em)
+      if (!recuperadosDia.has(kr)) recuperadosDia.set(kr, new Set())
+      recuperadosDia.get(kr)!.add(r.lead_id)
     }
   }
 
@@ -235,7 +197,7 @@ function computeMetrics(raw: RawData, period: Period): FollowupMetrics {
   if (range) {
     days = eachDayKey(range.startDay, range.endDay)
   } else if (enviadosDia.size > 0) {
-    const keys = Array.from(enviadosDia.keys()).sort()
+    const keys = Array.from(new Set([...enviadosDia.keys(), ...recuperadosDia.keys()])).sort()
     const first = parseDayKey(keys[0])
     const last = parseDayKey(keys[keys.length - 1])
     if (first && last) days = eachDayKey(first, last)
@@ -251,26 +213,18 @@ function computeMetrics(raw: RawData, period: Period): FollowupMetrics {
     enviados,
     recuperados,
     taxa,
+    emAndamentoAgora,
     porEtapa,
-    enviadosPorAtendente,
     recuperadosPorEtapa,
-    taxaPorAtendente,
+    taxaPorEtapa,
     chart,
     rows,
-    view,
-    instancias,
     config,
   }
 }
 
 export function useFollowupMetrics(period: Period, refreshKey = 0) {
-  const key = `${period.preset}|${period.from ?? ''}|${period.to ?? ''}|${dayKey(
-    // inclui o dia atual na chave para refazer a consulta quando virar o dia
-    (() => {
-      const r = resolvePeriod(period)
-      return r ? r.endDay : { y: 0, m: 0, d: 0 }
-    })(),
-  )}|${refreshKey}`
+  const key = `${periodKey(period)}|${refreshKey}`
   const state = useAsync<RawData>(() => fetchRaw(period), [key])
   const metrics = useMemo(
     () => (state.data ? computeMetrics(state.data, period) : null),

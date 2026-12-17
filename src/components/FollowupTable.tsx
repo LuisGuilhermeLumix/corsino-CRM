@@ -4,16 +4,16 @@ import { Panel } from '@/components/Panel'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { FollowupStatusBadge } from '@/components/StatusBadge'
+import { AtendimentoBadge, FollowupStatusBadge } from '@/components/StatusBadge'
 import { Pagination } from '@/components/Pagination'
 import type { FollowupRow } from '@/hooks/useFollowupMetrics'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { formatDateTime } from '@/lib/dates'
-import { formatPhone, getAccentColor, getEtapaColor, shortName } from '@/lib/format'
+import { formatPhone, getEtapaColor } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const PAGE_SIZE = 25
-const HEADERS = ['Data', 'Lead', 'Telefone', 'Atendente', 'Etapa', 'Status', 'Mensagem']
+const HEADERS = ['Data', 'Lead', 'Telefone', 'Atendimento', 'Etapa', 'Status', 'Mensagem']
 
 export const TH = 'px-3 pb-2 text-left text-[11px] font-medium uppercase tracking-wider text-gray-500'
 export const TR = 'border-b border-white/[0.05] last:border-0 hover:bg-white/[0.02]'
@@ -49,10 +49,7 @@ function FollowupCard({ r }: { r: FollowupRow }) {
       <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-gray-400">
         <span className="tabular-nums">{formatPhone(r.telefone)}</span>
         <span className="text-gray-600">·</span>
-        <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: getAccentColor(r.atendente) }} />
-          {shortName(r.atendente)}
-        </span>
+        <AtendimentoBadge atendimento={r.atendimento} />
         <span className="text-gray-600">·</span>
         <EtapaBadge etapa={r.etapa} />
       </div>
@@ -161,11 +158,8 @@ export function FollowupTable({ rows, loading }: FollowupTableProps) {
                     <td className={`${TD} whitespace-nowrap text-gray-300 tabular-nums`}>{formatDateTime(r.enviado_em)}</td>
                     <td className={`${TD} max-w-[200px] truncate font-medium text-white`}>{r.lead}</td>
                     <td className={`${TD} whitespace-nowrap text-gray-300 tabular-nums`}>{formatPhone(r.telefone)}</td>
-                    <td className={`${TD} whitespace-nowrap text-gray-300`}>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: getAccentColor(r.atendente) }} />
-                        {r.atendente}
-                      </span>
+                    <td className={TD}>
+                      <AtendimentoBadge atendimento={r.atendimento} />
                     </td>
                     <td className={TD}>
                       <EtapaBadge etapa={r.etapa} />
